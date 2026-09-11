@@ -388,6 +388,31 @@
       margin-bottom: 16px;
     }
 
+    fieldset.field {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .options {
+      display: grid;
+      gap: 8px;
+    }
+
+    .check,
+    .option {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .check input,
+    .option input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+
     .field > span,
     .field > label,
     .field legend {
@@ -414,17 +439,8 @@
     }
 
     .check {
-      display: flex;
-      align-items: center;
-      gap: 9px;
       margin-bottom: 16px;
       font-weight: 650;
-    }
-
-    .check input {
-      width: 18px;
-      height: 18px;
-      accent-color: var(--accent);
     }
 
     .boundary_value {
@@ -572,7 +588,7 @@
 
           <label class="check">
             <input id="remove_page" type="checkbox" />
-            إزالة الحاشية من هذه الصفحة
+            <span id="remove_page_label">إزالة الحاشية من هذه الصفحة</span>
           </label>
 
           <label class="field">
@@ -580,17 +596,26 @@
             <input id="boundary" type="range" min="5" max="99" step="0.2" value="68" disabled />
           </label>
 
-          <label class="field">
+          <label class="field" id="boundary_end_field">
             <span>ينتهي الحذف عند <strong class="boundary_value" id="boundary_end_value">—</strong></span>
             <input id="boundary_end" type="range" min="6" max="100" step="0.2" value="94" disabled />
           </label>
+
+          <fieldset class="field" id="output_method">
+            <legend>طريقة الإزالة لكل الصفحات المحددة</legend>
+            <div class="options">
+              <label class="option"><input type="radio" name="output_method" value="cover" checked /> تغطية الحاشية بالأبيض</label>
+              <label class="option"><input type="radio" name="output_method" value="crop" /> قص الصفحة عند بداية الحاشية</label>
+              <label class="option"><input type="radio" name="output_method" value="delete" /> حذف الصفحة كاملة</label>
+            </div>
+          </fieldset>
 
           <div class="control_actions">
             <button id="restore_auto" type="button">استعادة الموضع المكتشف</button>
             <button id="clear_page" type="button">عدم الحذف من هذه الصفحة</button>
           </div>
 
-          <p class="note">الإزالة مرئية فقط: تُغطّى محتويات الصفحة بالأبيض، لكن التعليقات والنماذج قد تبقى ظاهرة، وتبقى بيانات PDF الأصلية قابلة للاسترجاع.</p>
+          <p class="note">التغطية تحافظ على حجم الصفحة، والقص يصغّرها ويخفي كل ما بعد بداية الحاشية، بما فيه رقم الصفحة. حذف الصفحة يستبعدها من العرض، لكنه قد يعطّل الفهارس والروابط. لا تستخدم الأداة لإخفاء بيانات حساسة؛ قد تبقى بيانات PDF الأصلية قابلة للاسترجاع.</p>
         </aside>
       </div>
 
@@ -785,6 +810,8 @@
       }
       const rectangle = rectangle_for(fake_page, 0.6, 0.9)
       console.assert(rectangle.x === 10 && Math.abs(rectangle.y - 50) < 0.01 && Math.abs(rectangle.height - 90) < 0.01, 'Export rectangle self-test failed')
+      const crop_box = crop_box_for(fake_page, 0.6)
+      console.assert(crop_box.x === 10 && Math.abs(crop_box.y - 140) < 0.01 && Math.abs(crop_box.height - 180) < 0.01, 'Crop box self-test failed')
     }
 
     function show_error(text, type = '') {
@@ -819,6 +846,10 @@
       return page_settings.filter(page => page.cut !== null).length
     }
 
+    function output_method() {
+      return document.querySelector('input[name="output_method"]:checked').value
+    }
+
     function update_summary() {
       $('summary').textContent = `${pdf.numPages.toLocaleString('ar')} صفحة · حُدّدت ${detected_count().toLocaleString('ar')} صفحة للإزالة`
     }
@@ -848,6 +879,7 @@
         source_file = file
         page_settings = Array.from({ length: pdf.numPages }, () => ({ cut: null, end: 0.94, auto_cut: null, confidence: 0 }))
         current_page = 0
+        document.querySelector('input[name="output_method"][value="cover"]').checked = true
         $('file_name').textContent = file.name
         page_number.max = pdf.numPages
         update_controls()
@@ -974,27 +1006,39 @@
     function update_preview_label() {
       if (!pdf) return
       const setting = page_settings[current_page]
+      const method = output_method()
       $('preview_area').setAttribute('aria-label', preview_busy
         ? `جارٍ عرض الصفحة ${current_page + 1} من ${pdf.numPages}.`
         : !preview_valid
           ? `تعذر عرض الصفحة ${current_page + 1} من ${pdf.numPages}.`
           : setting.cut === null
             ? `معاينة الصفحة ${current_page + 1} من ${pdf.numPages}. لا توجد منطقة إزالة.`
-            : `معاينة الصفحة ${current_page + 1} من ${pdf.numPages}. منطقة الإزالة من ${(setting.cut * 100).toFixed(1)} إلى ${(setting.end * 100).toFixed(1)} بالمئة.`)
+            : method === 'delete'
+              ? `معاينة الصفحة ${current_page + 1} من ${pdf.numPages}. ستُحذف الصفحة كاملة.`
+              : method === 'crop'
+                ? `معاينة الصفحة ${current_page + 1} من ${pdf.numPages}. يبدأ قص الصفحة عند ${(setting.cut * 100).toFixed(1)} بالمئة.`
+                : `معاينة الصفحة ${current_page + 1} من ${pdf.numPages}. منطقة الإزالة من ${(setting.cut * 100).toFixed(1)} إلى ${(setting.end * 100).toFixed(1)} بالمئة.`)
     }
 
     function update_controls() {
       if (!pdf) return
       const setting = page_settings[current_page]
       const cut = setting.cut
+      const method = output_method()
       page_number.value = current_page + 1
       page_number.disabled = busy || preview_busy
       $('previous_page').disabled = busy || preview_busy || current_page === 0
       $('next_page').disabled = busy || preview_busy || current_page === pdf.numPages - 1
       remove_page.checked = cut !== null
       remove_page.disabled = busy || preview_busy || !preview_valid
-      boundary.disabled = busy || preview_busy || !preview_valid || cut === null
-      boundary_end.disabled = busy || preview_busy || !preview_valid || cut === null
+      $('remove_page_label').textContent = method === 'delete' ? 'حذف هذه الصفحة من الملف الناتج' : 'إزالة الحاشية من هذه الصفحة'
+      boundary.disabled = busy || preview_busy || !preview_valid || cut === null || method === 'delete'
+      boundary_end.disabled = busy || preview_busy || !preview_valid || cut === null || method !== 'cover'
+      boundary.parentElement.hidden = method === 'delete'
+      $('boundary_end_field').hidden = method !== 'cover'
+      document.querySelector('.drag_handle.top').hidden = method === 'delete'
+      document.querySelector('.drag_handle.bottom').hidden = method !== 'cover'
+      $('output_method').disabled = busy
       boundary.value = (cut ?? setting.auto_cut ?? 0.68) * 100
       boundary_end.value = setting.end * 100
       boundary_value.textContent = cut === null ? '—' : `${(cut * 100).toFixed(1)}٪ من أعلى الصفحة`
@@ -1012,8 +1056,9 @@
       const setting = page_settings[current_page]
       removal_mask.hidden = !preview_valid || setting?.cut === null || setting?.cut === undefined
       if (removal_mask.hidden) return
-      removal_mask.style.top = `${setting.cut * 100}%`
-      removal_mask.style.bottom = `${(1 - setting.end) * 100}%`
+      const method = output_method()
+      removal_mask.style.top = method === 'delete' ? '0' : `${setting.cut * 100}%`
+      removal_mask.style.bottom = method === 'cover' ? `${(1 - setting.end) * 100}%` : '0'
     }
 
     function go_to_page(index) {
@@ -1060,6 +1105,16 @@
       return { x: box.x, y: box.y + box.height * (1 - end), width: box.width, height: box.height * length }
     }
 
+    function crop_box_for(page, cut) {
+      const box = page.getCropBox()
+      const rotation = ((page.getRotation().angle % 360) + 360) % 360
+
+      if (rotation === 90) return { ...box, width: box.width * cut }
+      if (rotation === 180) return { ...box, height: box.height * cut }
+      if (rotation === 270) return { ...box, x: box.x + box.width * (1 - cut), width: box.width * cut }
+      return { ...box, y: box.y + box.height * (1 - cut), height: box.height * cut }
+    }
+
     async function download_pdf() {
       if (busy || preview_busy || !preview_valid) return
       if (!source_file || !window.PDFLib) {
@@ -1072,6 +1127,11 @@
         show_error('لا توجد صفحات محددة للإزالة.')
         return
       }
+      const method = output_method()
+      if (method === 'delete' && affected === pdf.numPages) {
+        show_error('لا يمكن حذف جميع صفحات الملف.')
+        return
+      }
 
       set_busy(true)
       set_activity('جارٍ إنشاء الملف المنظّف…', 0, 1)
@@ -1080,14 +1140,25 @@
       try {
         const pdf_document = await PDFLib.PDFDocument.load(await source_file.arrayBuffer())
         const pages = pdf_document.getPages()
-        for (let index = 0; index < pages.length; index++) {
-          const cut = page_settings[index].cut
-          if (cut === null) continue
-          pages[index].drawRectangle({
-            ...rectangle_for(pages[index], cut, page_settings[index].end),
-            color: PDFLib.rgb(1, 1, 1),
-            borderWidth: 0
-          })
+        if (method === 'delete') {
+          for (let index = pages.length - 1; index >= 0; index--) {
+            if (page_settings[index].cut !== null) pdf_document.removePage(index)
+          }
+        } else {
+          for (let index = 0; index < pages.length; index++) {
+            const cut = page_settings[index].cut
+            if (cut === null) continue
+            if (method === 'crop') {
+              const box = crop_box_for(pages[index], cut)
+              pages[index].setCropBox(box.x, box.y, box.width, box.height)
+            } else {
+              pages[index].drawRectangle({
+                ...rectangle_for(pages[index], cut, page_settings[index].end),
+                color: PDFLib.rgb(1, 1, 1),
+                borderWidth: 0
+              })
+            }
+          }
         }
 
         const output = await pdf_document.save()
@@ -1098,7 +1169,11 @@
         link.download = source_file.name.replace(/\.pdf$/i, '') + '-بدون-حواشي.pdf'
         link.click()
         setTimeout(() => URL.revokeObjectURL(url), 60000)
-        message.textContent = `تم إنشاء الملف وتغطية الحواشي في ${affected.toLocaleString('ar')} صفحة.`
+        message.textContent = method === 'delete'
+          ? `تم إنشاء الملف وحذف ${affected.toLocaleString('ar')} صفحة.`
+          : method === 'crop'
+            ? `تم إنشاء الملف وقصّ ${affected.toLocaleString('ar')} صفحة عند بداية الحاشية.`
+            : `تم إنشاء الملف وتغطية الحواشي في ${affected.toLocaleString('ar')} صفحة.`
       } catch (error) {
         console.error(error)
         show_error('تعذر حفظ هذا الملف. قد يكون مشفرًا أو يستخدم بنية PDF غير مدعومة.')
@@ -1132,6 +1207,7 @@
     boundary.addEventListener('change', update_summary)
     boundary_end.addEventListener('input', () => set_current_edge('bottom', Number(boundary_end.value) / 100))
     boundary_end.addEventListener('change', update_summary)
+    document.querySelectorAll('input[name="output_method"]').forEach(input => input.addEventListener('change', update_controls))
     document.querySelectorAll('.drag_handle').forEach(handle => {
       handle.addEventListener('pointerdown', event => {
         if (event.button !== 0) return
