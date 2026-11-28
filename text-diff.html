@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>مقارنة النصوص</title>
+  <style>
+    :root {
+      --bg: oklch(0.96 0.016 75);
+      --surface: oklch(0.985 0.009 75);
+      --ink: oklch(0.21 0 0);
+      --muted: oklch(0.43 0.012 75);
+      --line: oklch(0.86 0.026 75);
+      --accent: oklch(0.48 0.16 32);
+      --accent-soft: oklch(0.94 0.025 32);
+      --good: oklch(0.47 0.09 185);
+      --focus: oklch(0.58 0.12 185);
+      --insert: oklch(0.9 0.09 150);
+      --insert-strong: oklch(0.8 0.13 150);
+      --delete: oklch(0.89 0.07 28);
+      --delete-strong: oklch(0.8 0.11 28);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+    }
+
+    button,
+    input[type="number"] {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--ink);
+      background: white;
+    }
+
+    button {
+      padding: 8px 14px;
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    button:hover {
+      border-color: var(--muted);
+      background: var(--surface);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      cursor: progress;
+      opacity: 0.6;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .primary {
+      border-color: var(--accent);
+      color: white;
+      background: var(--accent);
+    }
+
+    .primary:hover {
+      border-color: oklch(0.4 0.15 32);
+      background: oklch(0.4 0.15 32);
+    }
+
+    .wrap {
+      width: min(1280px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 24px 0 56px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .back {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .back:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
+
+    .local {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: oklch(0.37 0.08 185);
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .local::before {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--good);
+      content: "";
+    }
+
+    header {
+      margin-bottom: 24px;
+    }
+
+    h1,
+    h2 {
+      margin: 0;
+      line-height: 1.25;
+      text-wrap: balance;
+    }
+
+    h1 {
+      margin-bottom: 8px;
+      font-size: 2rem;
+      letter-spacing: -0.02em;
+    }
+
+    h2 {
+      font-size: 1.12rem;
+    }
+
+    header p {
+      max-width: 68ch;
+      margin: 0;
+      color: var(--muted);
+      text-wrap: pretty;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+
+    .versions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .version {
+      display: grid;
+      gap: 8px;
+      padding: 14px;
+    }
+
+    .version_bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .version_bar label {
+      font-weight: 700;
+    }
+
+    .version_bar span {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file_button {
+      flex: none;
+      min-height: 36px;
+      padding: 4px 12px;
+      font-size: 0.9rem;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 260px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--ink);
+      background: white;
+      line-height: 1.8;
+      resize: vertical;
+    }
+
+    /* dir="auto" makes an empty textarea left-to-right, so the Arabic placeholder needs this */
+    textarea:placeholder-shown {
+      direction: rtl;
+    }
+
+    .version.dragging {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .large_file {
+      display: grid;
+      place-items: center;
+      gap: 10px;
+      min-height: 260px;
+      padding: 16px;
+      border: 1px dashed var(--line);
+      border-radius: 10px;
+      color: var(--muted);
+      background: white;
+      text-align: center;
+    }
+
+    .large_file p {
+      margin: 0;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .sr_only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .settings {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-top: 14px;
+      padding: 14px 16px;
+    }
+
+    .options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .check input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+
+    details {
+      flex-basis: 100%;
+    }
+
+    summary {
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    .advanced {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 10px 20px;
+      margin-top: 12px;
+    }
+
+    .number {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .number input {
+      width: 76px;
+      padding: 6px 9px;
+      text-align: center;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .message {
+      min-height: 1.6em;
+      margin: 12px 0 0;
+      color: var(--muted);
+    }
+
+    .result {
+      margin-top: 8px;
+    }
+
+    .result_bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      margin: 0;
+      padding: 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+      list-style: none;
+    }
+
+    .legend span {
+      padding: 0.1em 0.35em;
+      border-radius: 0.25em;
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .legend .ins {
+      background: var(--insert);
+    }
+
+    .legend .del {
+      background: var(--delete);
+      text-decoration: line-through;
+    }
+
+    .legend .moved {
+      background: #e8e8e8;
+    }
+
+    #diff {
+      padding: 16px;
+      overflow-wrap: anywhere;
+    }
+
+    .empty {
+      margin: 0;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* overrides for the stylesheet wiked-diff.js injects */
+    #diff .wikEdDiffFragment {
+      border: 0;
+      border-radius: 10px;
+      background: white;
+      box-shadow: none;
+      font-family: inherit;
+      font-size: 1rem;
+      line-height: 2;
+    }
+
+    #diff .wikEdDiffInsert {
+      background-color: var(--insert);
+    }
+
+    #diff .wikEdDiffInsertBlank {
+      background-color: var(--insert-strong);
+    }
+
+    #diff .wikEdDiffDelete {
+      background-color: var(--delete);
+      text-decoration: line-through;
+    }
+
+    #diff .wikEdDiffDeleteBlank {
+      background-color: var(--delete-strong);
+    }
+
+    /* the library's arrows assume left-to-right text */
+    #diff:dir(rtl) .wikEdDiffMarkLeft:not(.wikEdDiffNoUnicode)::before {
+      content: "▶";
+    }
+
+    #diff:dir(rtl) .wikEdDiffMarkRight:not(.wikEdDiffNoUnicode)::before {
+      content: "◀";
+    }
+
+    @media (max-width: 760px) {
+      .wrap {
+        width: min(100% - 20px, 1280px);
+        padding-top: 14px;
+      }
+
+      .topbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .versions {
+        grid-template-columns: 1fr;
+      }
+
+      .actions,
+      .actions button {
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap">
+    <nav class="topbar" aria-label="التنقل">
+      <a class="back" href="index.html">العودة إلى الأدوات</a>
+      <span class="local">تعمل محليًا في المتصفح</span>
+    </nav>
+
+    <header>
+      <h1>مقارنة النصوص</h1>
+      <p>الصق نسختين من النص أو افتح ملفين نصيين، ثم قارن بينهما على مستوى الكلمات والحروف مع اكتشاف الفقرات المنقولة. يمكنك تنزيل الفروق ملفَّ patch.</p>
+    </header>
+
+    <section class="versions">
+      <div class="version panel">
+        <div class="version_bar">
+          <label for="old">النص القديم</label>
+          <span id="old_name" dir="auto"></span>
+          <button class="file_button" type="button" data-file="old_file">فتح ملف</button>
+          <input class="sr_only" id="old_file" type="file" accept="text/*,.txt,.md,.csv,.html,.xml,.json" tabindex="-1" data-target="old" aria-hidden="true" />
+        </div>
+        <textarea id="old" dir="auto" spellcheck="false" placeholder="ضع هنا النص القديم أو أفلت ملفًا"></textarea>
+        <div class="large_file" id="old_large" hidden>
+          <p></p>
+          <button type="button" data-clear="old">إزالة الملف</button>
+        </div>
+      </div>
+      <div class="version panel">
+        <div class="version_bar">
+          <label for="new">النص الجديد</label>
+          <span id="new_name" dir="auto"></span>
+          <button class="file_button" type="button" data-file="new_file">فتح ملف</button>
+          <input class="sr_only" id="new_file" type="file" accept="text/*,.txt,.md,.csv,.html,.xml,.json" tabindex="-1" data-target="new" aria-hidden="true" />
+        </div>
+        <textarea id="new" dir="auto" spellcheck="false" placeholder="ضع هنا النص الجديد أو أفلت ملفًا"></textarea>
+        <div class="large_file" id="new_large" hidden>
+          <p></p>
+          <button type="button" data-clear="new">إزالة الملف</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="settings panel" aria-label="الخيارات">
+      <div class="options">
+        <label class="check"><input id="ignore_tashkeel" type="checkbox" /> تجاهل التشكيل</label>
+        <label class="check"><input id="charDiff" type="checkbox" checked /> مقارنة على مستوى الحروف</label>
+        <label class="check"><input id="showBlockMoves" type="checkbox" checked /> إظهار الفقرات المنقولة</label>
+        <label class="check"><input id="fullDiff" type="checkbox" /> عرض النص كاملًا دون اختصار</label>
+      </div>
+      <div class="actions">
+        <button class="primary" id="compare" type="button">قارن</button>
+        <button id="download" type="button">تنزيل ملف الفروق</button>
+      </div>
+      <details>
+        <summary>خيارات متقدمة</summary>
+        <div class="advanced">
+          <label class="check"><input id="strip_trailing_newline" type="checkbox" /> تجاهل سطر جديد في نهاية النص</label>
+          <label class="check"><input id="coloredBlocks" type="checkbox" /> تلوين كل فقرة منقولة بلون مختلف</label>
+          <label class="check"><input id="noUnicodeSymbols" type="checkbox" /> استخدام &lt; و &gt; لعلامات النقل</label>
+          <label class="check"><input id="repeatedDiff" type="checkbox" checked /> مقارنة متكررة</label>
+          <label class="check"><input id="recursiveDiff" type="checkbox" checked /> مقارنة تعاودية</label>
+          <label class="check"><input id="unlinkBlocks" type="checkbox" checked /> رفض الكتل القصيرة الشائعة</label>
+          <label class="number"><input id="blockMinLength" type="number" min="0" step="1" value="3" /> أقل عدد كلمات للكتلة</label>
+          <label class="number"><input id="recursionMax" type="number" min="0" step="1" value="5" /> أقصى عمق للمقارنة التعاودية</label>
+          <label class="number"><input id="unlinkMax" type="number" min="0" step="1" value="10" /> أقصى عدد لدورات الرفض</label>
+        </div>
+      </details>
+    </section>
+    <p class="message" id="message" role="status" aria-live="polite"></p>
+
+    <section class="result panel" aria-labelledby="result_heading">
+      <div class="result_bar">
+        <h2 id="result_heading">النتيجة</h2>
+        <ul class="legend">
+          <li><span class="ins">مضاف</span></li>
+          <li><span class="del">محذوف</span></li>
+          <li><span class="moved">منقول</span> ◀ ▶ موضعه القديم</li>
+          <li>¶ سطر جديد · مسافة</li>
+        </ul>
+      </div>
+      <div id="diff" dir="auto">
+        <p class="empty">ستظهر الفروق هنا.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="lib/wiked-diff.js"></script>
+  <script>
+    'use strict'
+
+    const $ = id => document.getElementById(id)
+    const message = $('message')
+    const diff_output = $('diff')
+
+    const BOOL_OPTIONS = ['fullDiff', 'showBlockMoves', 'charDiff', 'repeatedDiff', 'recursiveDiff', 'unlinkBlocks', 'coloredBlocks', 'noUnicodeSymbols']
+    const NUMBER_OPTIONS = { blockMinLength: 3, recursionMax: 5, unlinkMax: 10 }
+    // same mark ranges lib/wiked-diff.js keeps inside words
+    const TASHKEEL = /[ؐ-ًؚ-ٰٟۖ-ۜ۟-۪ۨ-ۭ࣓-ࣿ]+/g
+    const MAX_FILE_BYTES = 50 * 1024 * 1024
+    // Chrome takes about 2.5 s to lay out 250K characters of Arabic in a textarea, so bigger files stay out of it
+    const LARGE_TEXT_CHARS = 200_000
+    const large_texts = { old: null, new: null }
+    const text_of = id => large_texts[id] ?? $(id).value
+
+    function read_options() {
+      // wiked-diff.js copies this global into every new WikEdDiff
+      wikEdDiffConfig = { stripTrailingNewline: false }
+      for (const id of BOOL_OPTIONS) wikEdDiffConfig[id] = $(id).checked
+      for (const [id, fallback] of Object.entries(NUMBER_OPTIONS)) {
+        const value = $(id).valueAsNumber
+        wikEdDiffConfig[id] = Number.isInteger(value) && value >= 0 ? value : fallback
+      }
+      return {
+        ignore_tashkeel: $('ignore_tashkeel').checked,
+        strip_newline: $('strip_trailing_newline').checked,
+      }
+    }
+
+    // Returns a function that reads `length` compared characters from `text`, plus any marks the comparison skipped.
+    function reader(text, ignore_tashkeel) {
+      const marks = ignore_tashkeel ? new RegExp(TASHKEEL.source, 'g') : null
+      let position = 0
+      let next = marks?.exec(text)
+      return length => {
+        let end = position + length
+        while (next && next.index <= end) {
+          end += next[0].length
+          next = marks.exec(text)
+        }
+        const part = text.slice(position, end)
+        position = end
+        return part
+      }
+    }
+
+    // Diffs both versions and rewrites fragment text from the original inputs.
+    // Unchanged text keeps the old spelling, so the view matches the downloaded patch.
+    function compare(old_raw, new_raw, { ignore_tashkeel, strip_newline }) {
+      // wiked-diff.js turns CRLF into LF internally; the readers must count the same characters
+      const old_text = old_raw.replace(/\r\n?/g, '\n')
+      const new_text = new_raw.replace(/\r\n?/g, '\n')
+      let old_compared = ignore_tashkeel ? old_text.replace(TASHKEEL, '') : old_text
+      let new_compared = ignore_tashkeel ? new_text.replace(TASHKEEL, '') : new_text
+      const final_newline = strip_newline && old_compared.endsWith('\n') ? '\n' : ''
+      if (strip_newline) {
+        old_compared = old_compared.replace(/\n$/, '')
+        new_compared = new_compared.replace(/\n$/, '')
+      }
+
+      const engine = new WikEdDiff()
+      let fragments = engine.diff(old_compared, new_compared, true)
+      const same = fragments.length === 0
+      if (same) fragments = [{ type: '=', text: old_compared, color: null }]
+      if (fragments[0].type !== '{') {
+        fragments = [{ type: '{', text: '', color: null }, { type: '[', text: '', color: null }, ...fragments,
+          { type: ']', text: '', color: null }, { type: '}', text: '', color: null }]
+      }
+
+      // Old text is consumed in old order: unmoved text and deletions, and the marks left where moved blocks were.
+      const read_old = reader(old_text, ignore_tashkeel)
+      const read_new = reader(new_text, ignore_tashkeel)
+      const moved_old = new Map()
+      // [old position, target position, length] of unchanged runs, for the patch
+      const matches = []
+      let old_pos = 0
+      let target_pos = 0
+      const take_old = size => {
+        const part = read_old(size)
+        old_pos += part.length
+        return part
+      }
+      for (const fragment of fragments) {
+        const size = fragment.size = fragment.text.length
+        if (fragment.type === '<' || fragment.type === '>') {
+          fragment.text = take_old(size)
+          moved_old.set(fragment.color, reader(fragment.text, ignore_tashkeel))
+        }
+        else if (fragment.type === '-' && fragment.color === null) fragment.text = take_old(size)
+        else if (fragment.type === '+') fragment.text = read_new(size)
+        else if (fragment.type === '=') {
+          const added = read_new(size)
+          if (fragment.color === null) {
+            fragment.text = take_old(size)
+            matches.push([old_pos - fragment.text.length, target_pos, fragment.text.length])
+          }
+          else fragment.text = added
+        }
+        if (fragment.type === '=' || fragment.type === '+') target_pos += fragment.text.length
+      }
+      // Moved blocks: their old text lives in the mark.
+      for (const fragment of fragments) {
+        if (fragment.color === null || (fragment.type !== '=' && fragment.type !== '-')) continue
+        const old_part = moved_old.get(fragment.color)(fragment.size)
+        if (fragment.type === '-') fragment.text = old_part
+      }
+
+      const target = fragments.filter(f => f.type === '=' || f.type === '+').map(f => f.text).join('') + final_newline
+      return { engine, fragments, same, old_text, target: same ? old_text : target, matches }
+    }
+
+    function render(result) {
+      const { engine, fragments, same } = result
+      if (same) {
+        diff_output.innerHTML = '<p class="empty">لا فروق بين النصين.</p>'
+        return
+      }
+      engine.fragments = fragments
+      if (!engine.config.fullDiff) engine.clipDiffFragments()
+      engine.getDiffHtml()
+      diff_output.innerHTML = engine.html
+    }
+
+    // Unified diff with one hunk per group of nearby changes. `matches` lists [old, new, length] runs of equal text.
+    function create_patch(old_text, new_text, matches, eol = '\n') {
+      if (old_text === new_text) return ''
+
+      const old_lines = old_text.match(/[^\n]*\n|[^\n]+/g) || []
+      const new_lines = new_text.match(/[^\n]*\n|[^\n]+/g) || []
+      const line_starts = lines => {
+        let pos = 0
+        return lines.map(line => (pos += line.length) - line.length)
+      }
+      const old_starts = line_starts(old_lines)
+      const new_starts = line_starts(new_lines)
+      // number of lines starting before pos
+      const count_before = (starts, pos) => {
+        let low = 0
+        let high = starts.length
+        while (low < high) {
+          const mid = (low + high) >> 1
+          if (starts[mid] < pos) low = mid + 1
+          else high = mid
+        }
+        return low
+      }
+      const at_line_start = (text, pos) => pos === 0 || text[pos - 1] === '\n'
+      const line_start = (text, pos) => pos === 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1
+      const line_end = (text, pos) => {
+        const end = text.indexOf('\n', pos)
+        return end === -1 ? text.length : end + 1
+      }
+
+      // Widen each changed gap to whole lines on each side. Widening can reach into a neighbouring
+      // change when the unchanged run between them is short; overlapping changes are merged below.
+      const changes = []
+      let old_pos = 0
+      let new_pos = 0
+      for (const [old_match, new_match, length] of [...matches, [old_text.length, new_text.length, 0]]) {
+        if (old_text.slice(old_pos, old_match) !== new_text.slice(new_pos, new_match)) {
+          const ends_on_line = at_line_start(old_text, old_match) && at_line_start(new_text, new_match)
+          const change = [
+            count_before(old_starts, line_start(old_text, old_pos)),
+            count_before(old_starts, ends_on_line ? old_match : line_end(old_text, old_match)),
+            count_before(new_starts, line_start(new_text, new_pos)),
+            count_before(new_starts, ends_on_line ? new_match : line_end(new_text, new_match)),
+          ]
+          const last = changes.at(-1)
+          if (last && (change[0] < last[1] || change[2] < last[3])) {
+            last[1] = Math.max(last[1], change[1])
+            last[3] = Math.max(last[3], change[3])
+          }
+          else changes.push(change)
+        }
+        old_pos = old_match + length
+        new_pos = new_match + length
+      }
+
+      const hunks = []
+      for (const change of changes) {
+        const last = hunks.at(-1)
+        if (last && change[0] - last.at(-1)[1] <= 6) last.push(change)
+        else hunks.push([change])
+      }
+
+      const parts = ['--- a/document.txt\n+++ b/document.txt\n']
+      const add_lines = (marker, lines, from, to) => {
+        for (let i = from; i < to; i++) {
+          const line = lines[i]
+          parts.push(marker + (line.endsWith('\n') ? line.slice(0, -1) + eol : line + '\n\\ No newline at end of file\n'))
+        }
+      }
+      for (const group of hunks) {
+        const first = group[0]
+        const last = group.at(-1)
+        const old_start = Math.max(0, first[0] - 3)
+        const old_end = Math.min(old_lines.length, last[1] + 3)
+        const new_start = first[2] - (first[0] - old_start)
+        const new_end = last[3] + (old_end - last[1])
+        const old_count = old_end - old_start
+        const new_count = new_end - new_start
+        parts.push(`@@ -${old_count ? old_start + 1 : old_start},${old_count} +${new_count ? new_start + 1 : new_start},${new_count} @@\n`)
+        let line = old_start
+        for (const [old_from, old_to, new_from, new_to] of group) {
+          add_lines(' ', old_lines, line, old_from)
+          add_lines('-', old_lines, old_from, old_to)
+          add_lines('+', new_lines, new_from, new_to)
+          line = old_to
+        }
+        add_lines(' ', old_lines, line, old_end)
+      }
+      return parts.join('')
+    }
+
+    let busy = false
+
+    async function run_compare() {
+      if (busy) return null
+      busy = true
+      $('compare').disabled = $('download').disabled = true
+      message.textContent = 'جارٍ المقارنة…'
+      // let the message paint before the diff blocks the page; requestAnimationFrame would stall in background tabs
+      await new Promise(resolve => setTimeout(resolve, 50))
+      try {
+        const options = read_options()
+        const result = compare(text_of('old'), text_of('new'), options)
+        render(result)
+        message.textContent = result.same
+          ? (options.ignore_tashkeel ? 'لا فروق بين النصين مع تجاهل التشكيل.' : 'لا فروق بين النصين.')
+          : 'اكتملت المقارنة.'
+        return result
+      }
+      catch (error) {
+        console.error(error)
+        message.textContent = 'تعذرت المقارنة.'
+        return null
+      }
+      finally {
+        busy = false
+        $('compare').disabled = $('download').disabled = false
+      }
+    }
+
+    async function download_patch() {
+      const old_raw = text_of('old')
+      const result = await run_compare()
+      if (!result) return
+      // keep Windows line endings so the patch applies to the original file
+      const eol = /\r\n/.test(old_raw) ? '\r\n' : '\n'
+      const patch = create_patch(result.old_text, result.target, result.matches, eol)
+      if (!patch) {
+        message.textContent = 'لا توجد فروق لتنزيلها.'
+        return
+      }
+      const url = URL.createObjectURL(new Blob([patch], { type: 'text/plain;charset=utf-8' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'changes.patch'
+      document.body.append(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      message.textContent = 'نُزّل ملف الفروق changes.patch.'
+    }
+
+    async function load_file(file, target_id) {
+      if (file.size > MAX_FILE_BYTES) {
+        message.textContent = `الملف ${file.name} أكبر من 50 ميغابايت.`
+        return
+      }
+      const bytes = await file.arrayBuffer()
+      let text
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      }
+      catch {
+        // older Arabic text files are often Windows-1256
+        text = new TextDecoder('windows-1256').decode(bytes)
+      }
+      const large = text.length > LARGE_TEXT_CHARS
+      large_texts[target_id] = large ? text : null
+      $(target_id).value = large ? '' : text
+      $(target_id).hidden = large
+      $(`${target_id}_large`).hidden = !large
+      if (large) {
+        const lines = (text.match(/\n/g) || []).length + 1
+        $(`${target_id}_large`).querySelector('p').textContent =
+          `عدد الأسطر: ${lines.toLocaleString('ar')}. الملف كبير فلا يُعرض للتحرير، لكنه يُقارن كاملًا.`
+      }
+      $(`${target_id}_name`).textContent = file.name
+      message.textContent = `فُتح الملف ${file.name}.`
+    }
+
+    function clear_large(target_id) {
+      large_texts[target_id] = null
+      $(target_id).hidden = false
+      $(`${target_id}_large`).hidden = true
+      $(`${target_id}_name`).textContent = ''
+      $(target_id).focus()
+    }
+
+    for (const button of document.querySelectorAll('[data-file]')) {
+      button.addEventListener('click', () => $(button.dataset.file).click())
+    }
+    for (const input of document.querySelectorAll('input[type="file"]')) {
+      input.addEventListener('change', () => {
+        if (input.files[0]) load_file(input.files[0], input.dataset.target)
+        input.value = ''
+      })
+    }
+    for (const button of document.querySelectorAll('[data-clear]')) {
+      button.addEventListener('click', () => clear_large(button.dataset.clear))
+    }
+    for (const textarea of [$('old'), $('new')]) {
+      const panel = textarea.closest('.version')
+      textarea.addEventListener('input', () => { $(`${textarea.id}_name`).textContent = '' })
+      panel.addEventListener('dragover', event => {
+        if (!event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        panel.classList.add('dragging')
+      })
+      panel.addEventListener('dragleave', event => {
+        if (!panel.contains(event.relatedTarget)) panel.classList.remove('dragging')
+      })
+      panel.addEventListener('drop', event => {
+        panel.classList.remove('dragging')
+        const file = event.dataTransfer.files[0]
+        if (!file) return
+        event.preventDefault()
+        load_file(file, textarea.id)
+      })
+    }
+    $('compare').addEventListener('click', run_compare)
+    $('download').addEventListener('click', download_patch)
+    document.addEventListener('keydown', event => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') run_compare()
+    })
+
+    // Open text-diff.html#selftest to check the tashkeel mapping and patch hunks.
+    if (location.hash === '#selftest') {
+      const cases = [
+        ['قَالَ مُحَمَّدٌ فِي الكِتَابِ\n', 'قال محمد في الكتاب\n', 'قَالَ مُحَمَّدٌ فِي الكِتَابِ\n'],
+        ['قَالَ\r\nكَتَبَ\r\n', 'قال\r\nكتب زيد\r\n', 'قَالَ\nكَتَبَ زيد\n'],
+        ['أَوَّلُ سَطْرٍ هُنَا طويل جدا جدا\nثَانِي سَطْرٍ هنا ايضا طويل\nثالث\n', 'ثَانِي سَطْرٍ هنا ايضا طويل\nثالث\nاول سطر هنا قصير جدا جدا\n', null],
+        ['', 'كَتَبَ\n', 'كَتَبَ\n'],
+        ['كَتَبَ\n', '', ''],
+      ]
+      const options = read_options()
+      options.ignore_tashkeel = true
+      const failures = cases.filter(([old_text, new_text, expected]) => {
+        const { target } = compare(old_text, new_text, options)
+        return target.replace(TASHKEEL, '') !== new_text.replace(/\r/g, '').replace(TASHKEEL, '') || (expected !== null && target !== expected)
+      })
+      // distant edits get separate hunks
+      const lines = Array.from({ length: 20 }, (_, i) => `سطر ${i}\n`)
+      const edited = lines.with(0, 'سطر أول\n').with(19, 'سطر أخير\n')
+      const plain = read_options()
+      const { old_text, target, matches } = compare(lines.join(''), edited.join(''), plain)
+      if (create_patch(old_text, target, matches).split('\n@@ ').length !== 3) failures.push('hunks')
+      console.assert(failures.length === 0, 'text-diff self-test failed', failures)
+      message.textContent = failures.length ? `فشل الفحص الذاتي في ${failures.length} حالة.` : 'نجح الفحص الذاتي.'
+    }
+  </script>
+</body>
+
+</html>
